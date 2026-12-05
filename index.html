@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AgentAudit Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a review desk. Summary first, findings in the main column, reviewers and the human decision beside them. */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --surface-2: #ebf0ed;
+  --ink: #14211c;
+  --muted: #56655f;
+  --line: #d6dfda;
+  --accent: #0d6b59;
+  --accent-ink: #ffffff;
+  --accent-soft: #d9eee7;
+  --crit: #b42318; --crit-soft: #fde3df;
+  --high: #c2410c; --high-soft: #fde8da;
+  --med: #96590a;  --med-soft: #f9efd3;
+  --low: #4f5d69;  --low-soft: #e6ebee;
+  --ai: #5a49c6;   --ai-soft: #ebe8fb;
+  --ok: #1d7a4c;   --ok-soft: #dbf1e4;
+  --code-bg: #eef3f0;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1412; --surface: #151d1a; --surface-2: #1b2622; --ink: #e2eae6; --muted: #97a69f; --line: #283530;
+    --accent: #4ec4a6; --accent-ink: #052019; --accent-soft: #15382f;
+    --crit: #ff8b7b; --crit-soft: #3b1c18; --high: #ffa06a; --high-soft: #3a2517;
+    --med: #f0c45c; --med-soft: #342b13; --low: #a9b5be; --low-soft: #232c31;
+    --ai: #aa9eff; --ai-soft: #262147; --ok: #62d49c; --ok-soft: #15301f; --code-bg: #111916;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1412; --surface: #151d1a; --surface-2: #1b2622; --ink: #e2eae6; --muted: #97a69f; --line: #283530;
+  --accent: #4ec4a6; --accent-ink: #052019; --accent-soft: #15382f;
+  --crit: #ff8b7b; --crit-soft: #3b1c18; --high: #ffa06a; --high-soft: #3a2517;
+  --med: #f0c45c; --med-soft: #342b13; --low: #a9b5be; --low-soft: #232c31;
+  --ai: #aa9eff; --ai-soft: #262147; --ok: #62d49c; --ok-soft: #15301f; --code-bg: #111916;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+p { margin: 0; }
+code, pre, .mono { font-family: var(--font-mono); }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+
+.wrap { max-width: 1140px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* header */
+.masthead { background: var(--surface); border-bottom: 1px solid var(--line); }
+.masthead .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-block: 16px 0; }
+.brand { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; }
+.mark { width: 36px; height: 36px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-family: var(--font-mono); font-weight: 500; font-size: 15px; flex: none; }
+.brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.brand p { color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 4px; align-self: flex-end; overflow-x: auto; }
+.tab { border: 0; background: none; padding: 10px 14px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab:hover { color: var(--ink); }
+
+main .wrap { padding-block: 24px 56px; display: grid; gap: 20px; }
+.view { display: grid; gap: 20px; }
+
+/* run bar */
+.runbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.runinfo { display: grid; gap: 2px; min-width: 0; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.runinfo h2 { font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.runmeta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--crit); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.notice { padding: 10px 14px; border-radius: 8px; background: var(--crit-soft); color: var(--crit); font-size: 14px; }
+
+/* summary */
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tile .big { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tile .sub { color: var(--muted); font-size: 13px; }
+.sevbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2); }
+.sevbar span { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; width: fit-content; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.bad { background: var(--crit-soft); color: var(--crit); }
+.pill.wait { background: var(--med-soft); color: var(--med); }
+
+/* body grid */
+.desk { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.side { display: grid; gap: 16px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.panel h3 { font-size: 15px; font-weight: 600; }
+.panel .hint { color: var(--muted); font-size: 13px; }
+
+/* filters */
+.filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.chipset { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; font-weight: 500; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.filters select { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+.count { color: var(--muted); font-size: 13px; margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* findings */
+.findings { display: grid; gap: 12px; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--sev, var(--low)); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.fhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.sev { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; color: var(--sev); background: var(--sev-soft); }
+.loc { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.cat { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.ftitle { font-weight: 600; font-size: 15px; }
+.evidence { background: var(--code-bg); border-radius: 6px; padding: 8px 12px; font-size: 13px; overflow-x: auto; white-space: pre; margin: 0; }
+.sources { display: grid; gap: 8px; }
+.source { display: grid; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.srchead { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 4px; background: var(--surface-2); font-weight: 500; }
+.tag.ai { background: var(--ai-soft); color: var(--ai); }
+.tag.tool { background: var(--accent-soft); color: var(--accent); }
+.rule { font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.msg { font-size: 14px; }
+.note { font-size: 13px; padding: 6px 10px; border-radius: 6px; background: var(--ai-soft); color: var(--ink); }
+.note b { color: var(--ai); }
+.empty { padding: 28px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+/* reviewers */
+.reviewers { display: grid; gap: 10px; }
+.reviewer { display: grid; gap: 6px; }
+.reviewer .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.reviewer b { font-weight: 600; font-size: 14px; }
+.reviewer .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.tstat { font-size: 12px; font-family: var(--font-mono); padding: 1px 7px; border-radius: 4px; background: var(--ok-soft); color: var(--ok); }
+.tstat.failed { background: var(--crit-soft); color: var(--crit); }
+.tstat.other { background: var(--surface-2); color: var(--muted); }
+
+/* decision */
+.field { display: grid; gap: 4px; font-size: 13px; }
+.field label { font-weight: 500; }
+.field input, .field textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 7px 10px; width: 100%; }
+.field textarea { resize: vertical; min-height: 60px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.decide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cmd { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.result { display: grid; gap: 8px; }
+
+/* tables */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+td.num, th.num { text-align: right; }
+
+/* source listing */
+.listing { background: var(--code-bg); border-radius: 8px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; padding: 8px 0; }
+.ln { display: grid; grid-template-columns: 44px 14px 1fr; white-space: pre; }
+.ln .no { color: var(--muted); text-align: right; padding-right: 10px; user-select: none; }
+.ln .dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; }
+.ln.hit { background: var(--surface-2); }
+
+/* pipeline */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; align-items: stretch; }
+.stage { position: relative; padding: 0 18px 0 0; display: grid; }
+.stage:not(:last-child)::after { content: "→"; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 16px; width: 18px; text-align: center; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.box .k { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.box h3 { font-size: 15px; font-weight: 600; }
+.box p { font-size: 13px; color: var(--muted); }
+.box.agents { gap: 8px; }
+.agent { border-top: 1px dashed var(--line); padding-top: 6px; font-size: 13px; }
+.agent b { display: block; font-weight: 600; }
+.agent span { color: var(--muted); font-size: 12px; }
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rules .panel p { font-size: 14px; color: var(--muted); }
+
+/* results */
+.results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.bars { display: grid; gap: 14px; }
+.barrow { display: grid; grid-template-columns: 108px minmax(0, 1fr) 70px; gap: 10px; align-items: center; font-size: 13px; }
+.barrow .lbl { font-weight: 500; }
+.barrow .val { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 12px; }
+.track { height: 14px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.fill.alt { background: var(--ai); }
+.fill.mutedfill { background: var(--low); }
+.metric { display: grid; gap: 8px; }
+.metric h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.takeaway { font-size: 14px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
+.foot { color: var(--muted); font-size: 12px; }
+
+@media (max-width: 900px) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stage { padding: 0 0 22px 0; }
+  .stage:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: 2px; transform: translateX(-50%); }
+  .results, .rules { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .barrow { grid-template-columns: 84px minmax(0, 1fr) 58px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<style>body { margin: 0; }</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">AA</div>
+      <div>
+        <h1>AgentAudit</h1>
+        <p>Multi-agent code review for financial Python</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-review" data-view="review">Review report</button>
+      <button class="tab" role="tab" id="tab-pipeline" data-view="pipeline">How it works</button>
+      <button class="tab" role="tab" id="tab-results" data-view="results">Results</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <!-- REVIEW -->
+    <section class="view" id="view-review" aria-labelledby="tab-review">
+      <div class="runbar">
+        <div class="runinfo">
+          <span class="eyebrow" id="run-kind">Sample review</span>
+          <h2 id="run-title">financial-demo</h2>
+          <div class="runmeta" id="run-meta"></div>
+        </div>
+        <div class="actions">
+          <label class="btn primary" for="report-file">Open a report file</label>
+          <input type="file" id="report-file" accept=".json,application/json" hidden>
+          <button class="btn" id="load-sample" type="button">Show the sample</button>
+        </div>
+      </div>
+      <div class="notice" id="load-error" role="alert" hidden></div>
+
+      <div class="summary" id="summary"></div>
+
+      <div class="desk">
+        <div class="findings" id="findings-col">
+          <div class="filters">
+            <div class="chipset" id="sev-filter" aria-label="Severity"></div>
+            <select id="reviewer-filter" aria-label="Reviewer">
+              <option value="all">All reviewers</option>
+              <option value="security">Security</option>
+              <option value="maintainability">Maintainability</option>
+              <option value="testing">Testing</option>
+              <option value="performance">Performance</option>
+            </select>
+            <select id="source-filter" aria-label="Source">
+              <option value="all">Tools and AI</option>
+              <option value="tool">Tools only</option>
+              <option value="ai">AI only</option>
+            </select>
+            <span class="count" id="finding-count"></span>
+          </div>
+          <div class="findings" id="findings"></div>
+          <div class="panel" id="source-panel" hidden>
+            <h3>Reviewed code</h3>
+            <p class="hint">Marked lines have at least one finding. This sample file is synthetic.</p>
+            <div class="listing" id="listing"></div>
+          </div>
+          <div class="panel" id="usage-panel" hidden>
+            <h3>AI step usage</h3>
+            <div class="tablewrap"><table id="usage-table"></table></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="panel">
+            <h3>Reviewers</h3>
+            <div class="reviewers" id="reviewers"></div>
+          </div>
+          <div class="panel" id="decision-panel">
+            <h3>Human decision</h3>
+            <p class="hint">AgentAudit never approves code by itself. A person reads the report and records a decision in the audit log.</p>
+            <div class="field">
+              <label for="decision-reviewer">Your name</label>
+              <input id="decision-reviewer" autocomplete="name" placeholder="e.g. Jordan Lee">
+            </div>
+            <div class="field">
+              <label for="decision-reason">Reason</label>
+              <textarea id="decision-reason" placeholder="e.g. Add the positive-amount check before merging."></textarea>
+            </div>
+            <label class="check" id="partial-row" hidden><input type="checkbox" id="allow-partial"> <span>Approve even though some tools failed</span></label>
+            <div class="decide">
+              <button class="btn primary" id="approve" type="button">Approve</button>
+              <button class="btn danger" id="reject" type="button">Reject</button>
+            </div>
+            <div class="result" id="decision-result" hidden>
+              <span class="pill" id="decision-pill"></span>
+              <p class="hint">Run this in the project folder to add the decision to the hash-linked audit log:</p>
+              <pre class="cmd" id="decision-cmd"></pre>
+              <button class="btn" id="copy-cmd" type="button">Copy command</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- PIPELINE -->
+    <section class="view" id="view-pipeline" aria-labelledby="tab-pipeline" hidden>
+      <div class="runinfo">
+        <span class="eyebrow">Review workflow</span>
+        <h2>From a code change to a signed-off decision</h2>
+      </div>
+      <div class="flow">
+        <div class="stage"><div class="box">
+          <span class="k">Input</span>
+          <h3>Code to review</h3>
+          <p>A project folder, or a Git commit. With a base commit, only the Python files that changed are reviewed.</p>
+        </div></div>
+        <div class="stage"><div class="box agents">
+          <span class="k">Four reviewers</span>
+          <h3>Tools first, then AI</h3>
+          <div class="agent"><b>Security</b><span>Bandit, Semgrep, finance-check</span></div>
+          <div class="agent"><b>Maintainability</b><span>Ruff</span></div>
+          <div class="agent"><b>Testing</b><span>pytest, coverage.py</span></div>
+          <div class="agent"><b>Performance</b><span>Ruff, loop-check</span></div>
+        </div></div>
+        <div class="stage"><div class="box">
+          <span class="k">Aggregator</span>
+          <h3>One report</h3>
+          <p>Plain Python merges findings on the same line, sorts by severity, and lists failed tools and disagreements.</p>
+        </div></div>
+        <div class="stage"><div class="box">
+          <span class="k">Human</span>
+          <h3>Approve or reject</h3>
+          <p>A developer reads the evidence and decides. A partial review cannot be approved by accident.</p>
+        </div></div>
+        <div class="stage"><div class="box">
+          <span class="k">Audit log</span>
+          <h3>Tamper-evident history</h3>
+          <p>Each decision is chained to the one before it by a hash, so an edited record is detected.</p>
+        </div></div>
+      </div>
+      <div class="rules">
+        <div class="panel"><h3>LangGraph runs the reviewers</h3><p>The reviewers run one after another in a LangGraph workflow. Every tool reports its status, so a scan that failed never looks clean.</p></div>
+        <div class="panel"><h3>The AI must quote real code</h3><p>Each reviewer's AI step (Gemini 3.5 Flash-Lite) must quote the exact line it talks about. Answers that quote code that is not there are rejected.</p></div>
+        <div class="panel"><h3>AI notes never hide a tool finding</h3><p>The AI can add a note or flag a likely false alarm, but every tool finding stays in the report for the human to judge.</p></div>
+        <div class="panel"><h3>Secrets stay out of reports</h3><p>Passwords, tokens and keys that AgentAudit recognizes are hidden before anything is saved or sent. Only folders marked as synthetic are ever sent to the AI service.</p></div>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="view" id="view-results" aria-labelledby="tab-results" hidden>
+      <div class="runinfo">
+        <span class="eyebrow">Measured on 20 synthetic files with 10 seeded security defects</span>
+        <h2>What the two studies found</h2>
+      </div>
+      <div class="results">
+        <div class="panel">
+          <h3>Bandit vs Semgrep vs both</h3>
+          <div class="metric">
+            <h4>Seeded defects found (out of 10)</h4>
+            <div class="bars" id="scan-found"></div>
+          </div>
+          <div class="metric">
+            <h4>F1 score</h4>
+            <div class="bars" id="scan-f1"></div>
+          </div>
+          <div class="metric">
+            <h4>Median scan time, all 20 files</h4>
+            <div class="bars" id="scan-time"></div>
+          </div>
+          <p class="takeaway">Bandit alone found all 10 defects with no false alarms. Adding Semgrep did not find more on this set and made each scan about 13 times slower.</p>
+          <p class="foot">Median of 3 runs. Our Semgrep rules have no weak-cryptography or temp-file checks, which explains its 2 misses.</p>
+        </div>
+        <div class="panel">
+          <h3>One AI agent vs four AI agents</h3>
+          <div class="metric">
+            <h4>F1 score in each of 3 repeats</h4>
+            <div class="tablewrap"><table id="agent-f1"></table></div>
+          </div>
+          <div class="metric">
+            <h4>AI requests per run</h4>
+            <div class="bars" id="agent-req"></div>
+          </div>
+          <div class="metric">
+            <h4>Median AI time per run</h4>
+            <div class="bars" id="agent-time"></div>
+          </div>
+          <div class="metric">
+            <h4>Median input tokens per run</h4>
+            <div class="bars" id="agent-tokens"></div>
+          </div>
+          <p class="takeaway">Four agents had slightly fewer false alarms in 2 of 3 repeats, but used 4 times the requests and about 3.7 times the time. The scanning tools alone found all 10 defects with no false alarms.</p>
+          <p class="foot">Gemini 3.5 Flash-Lite, temperature 0, 120 trials. Measured on an earlier version of AgentAudit.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script type="application/json" id="sample-data">{"metadata": {"run_id": "63bc211ce69a45cdb04df42fbc35f5f6", "started_at": "2026-11-30T08:59:00.202272+00:00", "project": "financial-demo", "files": ["bank.py"], "mode": "tools-and-ai", "trusted_tests": true, "python": "3.13.7", "revision": null, "input_sha256": {"bank.py": "3a3d6721890ab5801af4b6780b0bfbf5c0e5bd3a3b44b75b958585b79b74441e"}, "elapsed_seconds": 7.101462582999375, "inputs_changed_during_review": []}, "status": "complete", "reviewer_status": "complete", "aggregation_status": "completed", "results": [{"reviewer": "security", "tool": "bandit", "status": "completed", "file": "bank.py", "findings": [], "error": null, "elapsed_seconds": 0.16779962496366352}, {"reviewer": "security", "tool": "semgrep", "status": "completed", "file": "bank.py", "findings": [], "error": null, "elapsed_seconds": 2.101458915974945}, {"reviewer": "security", "tool": "finance-check", "status": "completed", "file": "bank.py", "findings": [{"reviewer": "security", "tool": "finance-check", "rule_id": "missing-positive-amount-guard", "severity": "medium", "message": "No local positive-amount check was recognized before this balance debit. Review callers and reject non-positive amounts before mutation; delegated validation and complex control flow may require manual review.", "file": "bank.py", "category": "money-logic", "line": 5, "end_line": 5, "evidence": "return balance - amount", "raw_severity": null, "source": "tool", "ai_note": "The function lacks input validation for the amount parameter.", "likely_false_positive": false}, {"reviewer": "security", "tool": "finance-check", "rule_id": "decimal-from-inexact-float", "severity": "low", "message": "This Decimal constructor receives a float literal whose exact binary value differs from its displayed decimal value. Use a decimal string or integer minor units when the displayed monetary value is intended.", "file": "bank.py", "category": "money-logic", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "tool", "ai_note": "Using float with Decimal constructor is a known anti-pattern in financial software.", "likely_false_positive": false}], "error": null, "elapsed_seconds": 0.0012660829816013575}, {"reviewer": "security", "tool": "llm", "status": "completed", "file": "bank.py", "findings": [{"reviewer": "security", "tool": "llm", "rule_id": "money-logic", "severity": "medium", "message": "Missing validation to ensure the withdrawal amount is strictly positive, which could allow negative amounts to increase the balance. Suggested fix: Add a check to ensure amount > 0 before performing the subtraction.", "file": "bank.py", "category": "money-logic", "line": 5, "end_line": 5, "evidence": "return balance - amount", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}, {"reviewer": "security", "tool": "llm", "rule_id": "money-logic", "severity": "low", "message": "Instantiating Decimal with a float literal can introduce precision issues due to binary float representation. Suggested fix: Use a string literal like Decimal('0.1') instead.", "file": "bank.py", "category": "money-logic", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}], "error": null, "elapsed_seconds": 1.2410343749797903}, {"reviewer": "maintainability", "tool": "ruff", "status": "completed", "file": "bank.py", "findings": [], "error": null, "elapsed_seconds": 0.015260374988429248}, {"reviewer": "maintainability", "tool": "llm", "status": "completed", "file": "bank.py", "findings": [{"reviewer": "maintainability", "tool": "llm", "rule_id": "error-handling", "severity": "high", "message": "The withdraw function does not check if the amount exceeds the balance or if the inputs are valid, which can lead to negative balances without validation. Suggested fix: Add validation logic to ensure amount is positive and does not exceed balance.", "file": "bank.py", "category": "error-handling", "line": 4, "end_line": 4, "evidence": "def withdraw(balance, amount):", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}], "error": null, "elapsed_seconds": 0.9040965830208734}, {"reviewer": "testing", "tool": "pytest", "status": "completed", "file": "financial-demo", "findings": [], "error": null, "elapsed_seconds": null}, {"reviewer": "testing", "tool": "coverage", "status": "completed", "file": "financial-demo", "findings": [{"reviewer": "testing", "tool": "coverage", "rule_id": "COVERAGE_GAP", "severity": "medium", "message": "Some code paths were not exercised by the tests.", "file": "bank.py", "category": null, "line": 9, "end_line": null, "evidence": "9:     return Decimal(0.1)", "raw_severity": null, "source": "tool", "ai_note": "Coverage tool correctly identified that line 9 is not executed by the test suite.", "likely_false_positive": false}], "error": null, "elapsed_seconds": null}, {"reviewer": "testing", "tool": "llm", "status": "completed", "file": "bank.py", "findings": [{"reviewer": "testing", "tool": "llm", "rule_id": "missing-test", "severity": "medium", "message": "The fee() function is not exercised by any test, leaving financial fee calculation logic untested. Suggested fix: Add a test case for the fee() function.", "file": "bank.py", "category": "missing-test", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}], "error": null, "elapsed_seconds": 0.9590566660044715}, {"reviewer": "performance", "tool": "ruff", "status": "completed", "file": "bank.py", "findings": [], "error": null, "elapsed_seconds": 0.015102542005479336}, {"reviewer": "performance", "tool": "loop-check", "status": "completed", "file": "bank.py", "findings": [], "error": null, "elapsed_seconds": 0.0004794999840669334}, {"reviewer": "performance", "tool": "llm", "status": "completed", "file": "bank.py", "findings": [], "error": null, "elapsed_seconds": 0.49703387496992946}], "report": {"findings": [{"reviewer": "maintainability", "tool": "llm", "rule_id": "error-handling", "severity": "high", "message": "The withdraw function does not check if the amount exceeds the balance or if the inputs are valid, which can lead to negative balances without validation. Suggested fix: Add validation logic to ensure amount is positive and does not exceed balance.", "file": "bank.py", "category": "error-handling", "line": 4, "end_line": 4, "evidence": "def withdraw(balance, amount):", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}, {"reviewer": "security", "tool": "finance-check", "rule_id": "missing-positive-amount-guard", "severity": "medium", "message": "No local positive-amount check was recognized before this balance debit. Review callers and reject non-positive amounts before mutation; delegated validation and complex control flow may require manual review.", "file": "bank.py", "category": "money-logic", "line": 5, "end_line": 5, "evidence": "return balance - amount", "raw_severity": null, "source": "tool", "ai_note": "The function lacks input validation for the amount parameter.", "likely_false_positive": false}, {"reviewer": "security", "tool": "llm", "rule_id": "money-logic", "severity": "medium", "message": "Missing validation to ensure the withdrawal amount is strictly positive, which could allow negative amounts to increase the balance. Suggested fix: Add a check to ensure amount > 0 before performing the subtraction.", "file": "bank.py", "category": "money-logic", "line": 5, "end_line": 5, "evidence": "return balance - amount", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}, {"reviewer": "testing", "tool": "coverage", "rule_id": "COVERAGE_GAP", "severity": "medium", "message": "Some code paths were not exercised by the tests.", "file": "bank.py", "category": null, "line": 9, "end_line": null, "evidence": "9:     return Decimal(0.1)", "raw_severity": null, "source": "tool", "ai_note": "Coverage tool correctly identified that line 9 is not executed by the test suite.", "likely_false_positive": false}, {"reviewer": "testing", "tool": "llm", "rule_id": "missing-test", "severity": "medium", "message": "The fee() function is not exercised by any test, leaving financial fee calculation logic untested. Suggested fix: Add a test case for the fee() function.", "file": "bank.py", "category": "missing-test", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}, {"reviewer": "security", "tool": "finance-check", "rule_id": "decimal-from-inexact-float", "severity": "low", "message": "This Decimal constructor receives a float literal whose exact binary value differs from its displayed decimal value. Use a decimal string or integer minor units when the displayed monetary value is intended.", "file": "bank.py", "category": "money-logic", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "tool", "ai_note": "Using float with Decimal constructor is a known anti-pattern in financial software.", "likely_false_positive": false}, {"reviewer": "security", "tool": "llm", "rule_id": "money-logic", "severity": "low", "message": "Instantiating Decimal with a float literal can introduce precision issues due to binary float representation. Suggested fix: Use a string literal like Decimal('0.1') instead.", "file": "bank.py", "category": "money-logic", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}], "failed_tools": [], "total_findings": 7, "severity_counts": {"critical": 0, "high": 1, "medium": 4, "low": 2}, "source_counts": {"tool": 3, "ai": 4}, "review_status": "complete", "tool_statuses": [{"reviewer": "security", "tool": "bandit", "status": "completed"}, {"reviewer": "security", "tool": "semgrep", "status": "completed"}, {"reviewer": "security", "tool": "llm", "status": "completed"}, {"reviewer": "maintainability", "tool": "ruff", "status": "completed"}, {"reviewer": "maintainability", "tool": "llm", "status": "completed"}, {"reviewer": "testing", "tool": "pytest", "status": "completed"}, {"reviewer": "testing", "tool": "coverage", "status": "completed"}, {"reviewer": "testing", "tool": "llm", "status": "completed"}, {"reviewer": "performance", "tool": "ruff", "status": "completed"}, {"reviewer": "performance", "tool": "loop-check", "status": "completed"}, {"reviewer": "performance", "tool": "llm", "status": "completed"}, {"reviewer": "security", "tool": "finance-check", "status": "completed"}], "groups": [{"file": "bank.py", "line": 4, "category": "error-handling", "severity": "high", "reported_by": [{"reviewer": "maintainability", "tool": "llm", "rule_id": "error-handling", "severity": "high", "message": "The withdraw function does not check if the amount exceeds the balance or if the inputs are valid, which can lead to negative balances without validation. Suggested fix: Add validation logic to ensure amount is positive and does not exceed balance.", "file": "bank.py", "category": "error-handling", "line": 4, "end_line": 4, "evidence": "def withdraw(balance, amount):", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}]}, {"file": "bank.py", "line": 5, "category": "money-logic", "severity": "medium", "reported_by": [{"reviewer": "security", "tool": "finance-check", "rule_id": "missing-positive-amount-guard", "severity": "medium", "message": "No local positive-amount check was recognized before this balance debit. Review callers and reject non-positive amounts before mutation; delegated validation and complex control flow may require manual review.", "file": "bank.py", "category": "money-logic", "line": 5, "end_line": 5, "evidence": "return balance - amount", "raw_severity": null, "source": "tool", "ai_note": "The function lacks input validation for the amount parameter.", "likely_false_positive": false}, {"reviewer": "security", "tool": "llm", "rule_id": "money-logic", "severity": "medium", "message": "Missing validation to ensure the withdrawal amount is strictly positive, which could allow negative amounts to increase the balance. Suggested fix: Add a check to ensure amount > 0 before performing the subtraction.", "file": "bank.py", "category": "money-logic", "line": 5, "end_line": 5, "evidence": "return balance - amount", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}]}, {"file": "bank.py", "line": 9, "category": null, "severity": "medium", "reported_by": [{"reviewer": "testing", "tool": "coverage", "rule_id": "COVERAGE_GAP", "severity": "medium", "message": "Some code paths were not exercised by the tests.", "file": "bank.py", "category": null, "line": 9, "end_line": null, "evidence": "9:     return Decimal(0.1)", "raw_severity": null, "source": "tool", "ai_note": "Coverage tool correctly identified that line 9 is not executed by the test suite.", "likely_false_positive": false}]}, {"file": "bank.py", "line": 9, "category": "missing-test", "severity": "medium", "reported_by": [{"reviewer": "testing", "tool": "llm", "rule_id": "missing-test", "severity": "medium", "message": "The fee() function is not exercised by any test, leaving financial fee calculation logic untested. Suggested fix: Add a test case for the fee() function.", "file": "bank.py", "category": "missing-test", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}]}, {"file": "bank.py", "line": 9, "category": "money-logic", "severity": "low", "reported_by": [{"reviewer": "security", "tool": "finance-check", "rule_id": "decimal-from-inexact-float", "severity": "low", "message": "This Decimal constructor receives a float literal whose exact binary value differs from its displayed decimal value. Use a decimal string or integer minor units when the displayed monetary value is intended.", "file": "bank.py", "category": "money-logic", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "tool", "ai_note": "Using float with Decimal constructor is a known anti-pattern in financial software.", "likely_false_positive": false}, {"reviewer": "security", "tool": "llm", "rule_id": "money-logic", "severity": "low", "message": "Instantiating Decimal with a float literal can introduce precision issues due to binary float representation. Suggested fix: Use a string literal like Decimal('0.1') instead.", "file": "bank.py", "category": "money-logic", "line": 9, "end_line": 9, "evidence": "return Decimal(0.1)", "raw_severity": null, "source": "ai", "ai_note": null, "likely_false_positive": false}]}], "disagreements": [], "metadata": {"target": "financial-demo", "commit": null, "run_time": "2026-11-30T08:59:00.202272+00:00", "decision": "waiting for human review"}}, "aggregation_error": null, "execution_error": null, "ai_usage": [{"reviewer": "security", "file": "bank.py", "model": "gemini-3.5-flash-lite", "requests": 1, "responses": 1, "usage_complete": true, "input_tokens": 623, "output_tokens": 280, "accepted": 2, "rejected": [], "status": "completed", "error": null, "seconds": 1.2410343749797903}, {"reviewer": "maintainability", "file": "bank.py", "model": "gemini-3.5-flash-lite", "requests": 1, "responses": 1, "usage_complete": true, "input_tokens": 477, "output_tokens": 91, "accepted": 1, "rejected": [], "status": "completed", "error": null, "seconds": 0.9040965830208734}, {"reviewer": "testing", "file": "bank.py", "model": "gemini-3.5-flash-lite", "requests": 1, "responses": 1, "usage_complete": true, "input_tokens": 636, "output_tokens": 112, "accepted": 1, "rejected": [], "status": "completed", "error": null, "seconds": 0.9590566660044715}, {"reviewer": "performance", "file": "bank.py", "model": "gemini-3.5-flash-lite", "requests": 1, "responses": 1, "usage_complete": true, "input_tokens": 462, "output_tokens": 9, "accepted": 0, "rejected": [], "status": "completed", "error": null, "seconds": 0.49703387496992946}], "decision": "waiting for human review", "_source": {"bank.py": "from decimal import Decimal\n\n\ndef withdraw(balance, amount):\n    return balance - amount\n\n\ndef fee():\n    return Decimal(0.1)\n"}}</script>
+<script>
+(function () {
+  "use strict";
+
+  var SEV = ["critical", "high", "medium", "low"];
+  var REVIEWERS = [
+    { id: "security", name: "Security" },
+    { id: "maintainability", name: "Maintainability" },
+    { id: "testing", name: "Testing" },
+    { id: "performance", name: "Performance" }
+  ];
+  var TOOL = { llm: "AI step", bandit: "Bandit", semgrep: "Semgrep", "finance-check": "finance-check",
+    ruff: "Ruff", pytest: "pytest", coverage: "coverage.py", "loop-check": "loop-check" };
+
+  var state = { run: null, fileName: "", sample: true, sev: new Set(SEV), reviewer: "all", source: "all" };
+
+  function $(id) { return document.getElementById(id); }
+  function make(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function sevKey(value) {
+    var s = String(value || "").toLowerCase();
+    return SEV.indexOf(s) >= 0 ? s : "low";
+  }
+  function sevVars(node, sev) {
+    var k = { critical: "crit", high: "high", medium: "med", low: "low" }[sevKey(sev)];
+    node.style.setProperty("--sev", "var(--" + k + ")");
+    node.style.setProperty("--sev-soft", "var(--" + k + "-soft)");
+  }
+  function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function toolName(t) { return TOOL[t] || t || "tool"; }
+
+  function relPath(path, project) {
+    if (!path) return "";
+    var p = String(path);
+    if (project && p.indexOf(project) === 0) {
+      var rest = p.slice(project.length).replace(/^[\/\\]+/, "");
+      if (rest) return rest;
+    }
+    if (p.charAt(0) === "/" || /^[A-Za-z]:\\/.test(p)) {
+      var parts = p.split(/[\/\\]/);
+      return parts[parts.length - 1];
+    }
+    return p;
+  }
+
+  function normalize(obj) {
+    if (!obj || typeof obj !== "object") throw new Error("shape");
+    var report, meta = {}, usage = [], decision = null, status = null, error = null;
+    if (obj.report && typeof obj.report === "object") {
+      report = obj.report;
+      meta = obj.metadata || {};
+      usage = Array.isArray(obj.ai_usage) ? obj.ai_usage : [];
+      decision = obj.decision;
+      status = obj.status;
+      error = obj.execution_error || obj.aggregation_error || null;
+    } else if (Array.isArray(obj.findings)) {
+      report = obj;
+    } else {
+      throw new Error("shape");
+    }
+    var findings = Array.isArray(report.findings) ? report.findings : [];
+    var groups = Array.isArray(report.groups) && report.groups.length ? report.groups :
+      findings.map(function (f) { return { file: f.file, line: f.line, category: f.category, severity: f.severity, reported_by: [f] }; });
+    var rmeta = report.metadata || {};
+    return {
+      meta: meta,
+      usage: usage,
+      decision: decision || rmeta.decision || "waiting for human review",
+      status: report.review_status || status || "unknown",
+      findings: findings,
+      groups: groups,
+      project: meta.project || rmeta.target || "",
+      target: rmeta.target || meta.project || "",
+      commit: rmeta.commit || meta.revision || null,
+      runTime: rmeta.run_time || meta.started_at || null,
+      toolStatuses: Array.isArray(report.tool_statuses) ? report.tool_statuses : [],
+      failed: Array.isArray(report.failed_tools) ? report.failed_tools : [],
+      disagreements: Array.isArray(report.disagreements) ? report.disagreements : [],
+      source: obj._source && typeof obj._source === "object" ? obj._source : null,
+      error: error
+    };
+  }
+
+  /* ---------- review view ---------- */
+
+  function renderRunbar() {
+    var run = state.run;
+    $("run-kind").textContent = state.sample ? "Sample review · synthetic code" : "Your report";
+    $("run-title").textContent = relPath(run.target, "") || state.fileName || "Review";
+    var meta = $("run-meta");
+    meta.textContent = "";
+    var bits = [];
+    if (run.runTime) {
+      var d = new Date(run.runTime);
+      if (!isNaN(d)) bits.push(d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
+    }
+    if (run.meta.mode) bits.push(run.meta.mode === "tools-and-ai" ? "Tools + AI" : run.meta.mode === "tools-only" ? "Tools only" : run.meta.mode);
+    if (run.meta.files && run.meta.files.length) bits.push(run.meta.files.length + (run.meta.files.length === 1 ? " file" : " files"));
+    if (run.commit) bits.push("Commit " + String(run.commit).slice(0, 10));
+    if (typeof run.meta.elapsed_seconds === "number") bits.push(run.meta.elapsed_seconds.toFixed(1) + " s");
+    if (!state.sample && state.fileName) bits.push(state.fileName);
+    bits.forEach(function (b) { meta.appendChild(make("span", null, b)); });
+  }
+
+  function renderSummary() {
+    var run = state.run, box = $("summary");
+    box.textContent = "";
+    var counts = { critical: 0, high: 0, medium: 0, low: 0 };
+    var tool = 0, ai = 0;
+    run.findings.forEach(function (f) {
+      counts[sevKey(f.severity)]++;
+      if (f.source === "ai" || f.tool === "llm") ai++; else tool++;
+    });
+
+    var t1 = make("div", "tile");
+    t1.appendChild(make("span", "eyebrow", "Review status"));
+    var complete = String(run.status).toLowerCase() === "complete";
+    t1.appendChild(make("span", "pill " + (complete ? "ok" : "bad"), complete ? "Complete" : cap(run.status)));
+    t1.appendChild(make("span", "sub", run.failed.length ? run.failed.length + " tool" + (run.failed.length === 1 ? "" : "s") + " failed" : "Every tool finished"));
+    box.appendChild(t1);
+
+    var t2 = make("div", "tile");
+    t2.appendChild(make("span", "eyebrow", "Findings"));
+    t2.appendChild(make("span", "big", run.findings.length));
+    t2.appendChild(make("span", "sub", run.groups.length + " grouped issue" + (run.groups.length === 1 ? "" : "s") + " · " + tool + " from tools, " + ai + " from AI"));
+    box.appendChild(t2);
+
+    var t3 = make("div", "tile");
+    t3.appendChild(make("span", "eyebrow", "Severity"));
+    var bar = make("div", "sevbar");
+    var total = run.findings.length || 1;
+    var legend = make("div", "legend");
+    SEV.forEach(function (s) {
+      var seg = make("span");
+      sevVars(seg, s);
+      seg.style.background = "var(--sev)";
+      seg.style.width = (counts[s] / total * 100) + "%";
+      bar.appendChild(seg);
+      var item = make("span");
+      var sw = make("i");
+      sevVars(sw, s);
+      sw.style.background = "var(--sev)";
+      item.appendChild(sw);
+      item.appendChild(document.createTextNode(cap(s) + " " + counts[s]));
+      legend.appendChild(item);
+    });
+    t3.appendChild(bar);
+    t3.appendChild(legend);
+    box.appendChild(t3);
+
+    var t4 = make("div", "tile");
+    t4.appendChild(make("span", "eyebrow", "Decision"));
+    var dec = String(run.decision || "").toLowerCase();
+    var cls = dec.indexOf("approve") === 0 ? "ok" : dec.indexOf("reject") === 0 ? "bad" : "wait";
+    t4.appendChild(make("span", "pill " + cls, cap(run.decision)));
+    t4.appendChild(make("span", "sub", run.disagreements.length ? run.disagreements.length + " disagreement" + (run.disagreements.length === 1 ? "" : "s") + " to read" : "No disagreements between sources"));
+    box.appendChild(t4);
+  }
+
+  function renderSevFilter() {
+    var box = $("sev-filter");
+    box.textContent = "";
+    SEV.forEach(function (s) {
+      var b = make("button", "chip", cap(s));
+      b.type = "button";
+      b.id = "sev-" + s;
+      b.setAttribute("aria-pressed", state.sev.has(s) ? "true" : "false");
+      b.addEventListener("click", function () {
+        if (state.sev.has(s)) state.sev.delete(s); else state.sev.add(s);
+        renderSevFilter();
+        renderFindings();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function groupMatches(g) {
+    if (!state.sev.has(sevKey(g.severity))) return false;
+    var list = Array.isArray(g.reported_by) ? g.reported_by : [];
+    return list.some(function (f) {
+      var isAi = f.source === "ai" || f.tool === "llm";
+      if (state.reviewer !== "all" && f.reviewer !== state.reviewer) return false;
+      if (state.source === "ai" && !isAi) return false;
+      if (state.source === "tool" && isAi) return false;
+      return true;
+    });
+  }
+
+  function renderFindings() {
+    var run = state.run, box = $("findings");
+    box.textContent = "";
+    var groups = run.groups.slice().sort(function (a, b) {
+      var s = SEV.indexOf(sevKey(a.severity)) - SEV.indexOf(sevKey(b.severity));
+      if (s) return s;
+      var fa = relPath(a.file, run.project), fb = relPath(b.file, run.project);
+      if (fa !== fb) return fa < fb ? -1 : 1;
+      return (a.line || 0) - (b.line || 0);
+    }).filter(groupMatches);
+
+    $("finding-count").textContent = groups.length + " of " + run.groups.length + " issues";
+
+    if (!run.groups.length) {
+      box.appendChild(make("div", "empty", "No findings. Check the reviewer list to confirm every tool finished."));
+      return;
+    }
+    if (!groups.length) {
+      box.appendChild(make("div", "empty", "No issues match these filters."));
+      return;
+    }
+
+    groups.forEach(function (g) {
+      var card = make("article", "finding");
+      sevVars(card, g.severity);
+      var head = make("div", "fhead");
+      head.appendChild(make("span", "sev", sevKey(g.severity)));
+      var file = relPath(g.file, run.project);
+      head.appendChild(make("span", "loc", file + (g.line ? ":" + g.line : "")));
+      if (g.category) head.appendChild(make("span", "cat", g.category));
+      var list = Array.isArray(g.reported_by) ? g.reported_by : [];
+      if (list.length > 1) head.appendChild(make("span", "cat", list.length + " sources agree"));
+      card.appendChild(head);
+
+      var lead = list.filter(function (f) { return f.source !== "ai" && f.tool !== "llm"; })[0] || list[0];
+      if (lead) card.appendChild(make("p", "ftitle", lead.message));
+
+      var ev = "";
+      list.some(function (f) { if (f.evidence) { ev = f.evidence; return true; } return false; });
+      if (ev) card.appendChild(make("pre", "evidence", ev));
+
+      var srcs = make("div", "sources");
+      list.forEach(function (f) {
+        var isAi = f.source === "ai" || f.tool === "llm";
+        var s = make("div", "source");
+        var sh = make("div", "srchead");
+        sh.appendChild(make("span", "tag " + (isAi ? "ai" : "tool"), isAi ? "AI" : "Tool"));
+        sh.appendChild(make("b", null, cap(f.reviewer) + " · " + toolName(f.tool)));
+        if (f.rule_id) sh.appendChild(make("span", "rule", f.rule_id));
+        if (f.severity && sevKey(f.severity) !== sevKey(g.severity)) sh.appendChild(make("span", "rule", "rated " + sevKey(f.severity)));
+        s.appendChild(sh);
+        if (f !== lead) s.appendChild(make("p", "msg", f.message));
+        if (f.ai_note || f.likely_false_positive) {
+          var n = make("p", "note");
+          n.appendChild(make("b", null, f.likely_false_positive ? "AI note · likely false alarm: " : "AI note: "));
+          n.appendChild(document.createTextNode(f.ai_note || "The AI thinks this may be a false alarm."));
+          s.appendChild(n);
+        }
+        srcs.appendChild(s);
+      });
+      card.appendChild(srcs);
+      box.appendChild(card);
+    });
+  }
+
+  function renderReviewers() {
+    var run = state.run, box = $("reviewers");
+    box.textContent = "";
+    var failedKey = {};
+    run.failed.forEach(function (f) { failedKey[f.reviewer + "/" + f.tool] = f.error || "failed"; });
+    REVIEWERS.forEach(function (r) {
+      var row = make("div", "reviewer");
+      var top = make("div", "row");
+      top.appendChild(make("b", null, r.name));
+      var n = run.findings.filter(function (f) { return f.reviewer === r.id; }).length;
+      top.appendChild(make("span", "n", n + (n === 1 ? " finding" : " findings")));
+      row.appendChild(top);
+      var tools = make("div", "tools");
+      var mine = run.toolStatuses.filter(function (t) { return t.reviewer === r.id; });
+      if (!mine.length) tools.appendChild(make("span", "tstat other", "not in this report"));
+      mine.forEach(function (t) {
+        var st = String(t.status || "").toLowerCase();
+        var chip = make("span", "tstat" + (st === "completed" ? "" : st === "failed" ? " failed" : " other"),
+          toolName(t.tool) + (st === "completed" ? " ✓" : " · " + st));
+        var err = failedKey[r.id + "/" + t.tool];
+        if (err) chip.title = err;
+        tools.appendChild(chip);
+      });
+      row.appendChild(tools);
+      box.appendChild(row);
+    });
+  }
+
+  function renderSource() {
+    var run = state.run, panel = $("source-panel"), box = $("listing");
+    box.textContent = "";
+    var files = run.source ? Object.keys(run.source) : [];
+    if (!files.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+    files.forEach(function (name) {
+      var hits = {};
+      run.groups.forEach(function (g) {
+        if (relPath(g.file, run.project) === name && g.line) {
+          var cur = hits[g.line];
+          if (!cur || SEV.indexOf(sevKey(g.severity)) < SEV.indexOf(cur)) hits[g.line] = sevKey(g.severity);
+        }
+      });
+      String(run.source[name]).replace(/\n$/, "").split("\n").forEach(function (text, i) {
+        var no = i + 1;
+        var line = make("div", "ln" + (hits[no] ? " hit" : ""));
+        line.appendChild(make("span", "no", no));
+        var dot = make("span", "dot");
+        if (hits[no]) { sevVars(dot, hits[no]); dot.style.background = "var(--sev)"; dot.title = cap(hits[no]); }
+        line.appendChild(dot);
+        line.appendChild(make("span", null, text || " "));
+        box.appendChild(line);
+      });
+    });
+  }
+
+  function renderUsage() {
+    var run = state.run, panel = $("usage-panel"), table = $("usage-table");
+    table.textContent = "";
+    if (!run.usage.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+    var head = make("tr");
+    ["Reviewer", "Model", "Requests", "Input tokens", "Output tokens", "Accepted", "Seconds"].forEach(function (h, i) {
+      head.appendChild(make("th", i >= 2 ? "num" : null, h));
+    });
+    var thead = make("thead"); thead.appendChild(head); table.appendChild(thead);
+    var body = make("tbody");
+    var sum = { req: 0, inp: 0, out: 0, acc: 0, sec: 0 };
+    run.usage.forEach(function (u) {
+      var tr = make("tr");
+      tr.appendChild(make("td", null, cap(u.reviewer)));
+      tr.appendChild(make("td", null, u.model || "—"));
+      tr.appendChild(make("td", "num", u.requests != null ? u.requests : "—"));
+      tr.appendChild(make("td", "num", u.input_tokens != null ? Number(u.input_tokens).toLocaleString() : "—"));
+      tr.appendChild(make("td", "num", u.output_tokens != null ? Number(u.output_tokens).toLocaleString() : "—"));
+      tr.appendChild(make("td", "num", u.accepted != null ? u.accepted : "—"));
+      tr.appendChild(make("td", "num", typeof u.seconds === "number" ? u.seconds.toFixed(2) : "—"));
+      body.appendChild(tr);
+      sum.req += Number(u.requests) || 0; sum.inp += Number(u.input_tokens) || 0;
+      sum.out += Number(u.output_tokens) || 0; sum.acc += Number(u.accepted) || 0; sum.sec += Number(u.seconds) || 0;
+    });
+    var tot = make("tr");
+    tot.appendChild(make("td", null, "Total"));
+    tot.appendChild(make("td"));
+    tot.appendChild(make("td", "num", sum.req));
+    tot.appendChild(make("td", "num", sum.inp.toLocaleString()));
+    tot.appendChild(make("td", "num", sum.out.toLocaleString()));
+    tot.appendChild(make("td", "num", sum.acc));
+    tot.appendChild(make("td", "num", sum.sec.toFixed(2)));
+    tot.style.fontWeight = "600";
+    body.appendChild(tot);
+    table.appendChild(body);
+  }
+
+  function renderDecision() {
+    var run = state.run;
+    var partial = String(run.status).toLowerCase() !== "complete";
+    $("partial-row").hidden = !partial;
+    if (!partial) $("allow-partial").checked = false;
+    $("decision-result").hidden = true;
+    updateApprove();
+  }
+  function updateApprove() {
+    var partial = String(state.run.status).toLowerCase() !== "complete";
+    $("approve").disabled = partial && !$("allow-partial").checked;
+  }
+
+  function quote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+
+  function decide(kind) {
+    var who = $("decision-reviewer").value.trim() || "Your Name";
+    var why = $("decision-reason").value.trim() || (kind === "approve" ? "Reviewed the findings." : "Fix the findings first.");
+    var file = state.sample ? "reports/review-" + (state.run.meta.run_id || "RUN_ID") + ".json" : "reports/" + (state.fileName || "review.json");
+    var parts = ["PYTHONPATH=src python -m agentaudit decide " + quote(file), "  --decision " + kind, "  --reviewer " + quote(who), "  --reason " + quote(why)];
+    if (kind === "approve" && $("allow-partial").checked && !$("partial-row").hidden) parts.push("  --allow-partial");
+    $("decision-cmd").textContent = parts.join(" \\\n");
+    var pill = $("decision-pill");
+    pill.className = "pill " + (kind === "approve" ? "ok" : "bad");
+    pill.textContent = kind === "approve" ? "Ready to approve" : "Ready to reject";
+    $("decision-result").hidden = false;
+    $("copy-cmd").textContent = "Copy command";
+  }
+
+  function render() {
+    renderRunbar();
+    renderSummary();
+    renderSevFilter();
+    renderFindings();
+    renderReviewers();
+    renderSource();
+    renderUsage();
+    renderDecision();
+  }
+
+  function load(obj, fileName, sample) {
+    state.run = normalize(obj);
+    state.fileName = fileName || "";
+    state.sample = !!sample;
+    state.sev = new Set(SEV);
+    state.reviewer = "all";
+    state.source = "all";
+    $("reviewer-filter").value = "all";
+    $("source-filter").value = "all";
+    $("load-error").hidden = true;
+    render();
+  }
+
+  var sample = JSON.parse($("sample-data").textContent);
+  load(sample, "", true);
+
+  $("report-file").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        load(JSON.parse(String(reader.result)), f.name, false);
+      } catch (err) {
+        var box = $("load-error");
+        box.textContent = "“" + f.name + "” is not an AgentAudit review report. Choose the .json file that python -m agentaudit saved in the reports folder.";
+        box.hidden = false;
+      }
+      e.target.value = "";
+    };
+    reader.onerror = function () {
+      var box = $("load-error");
+      box.textContent = "The file could not be read. Try choosing it again.";
+      box.hidden = false;
+    };
+    reader.readAsText(f);
+  });
+  $("load-sample").addEventListener("click", function () { load(sample, "", true); });
+  $("reviewer-filter").addEventListener("change", function (e) { state.reviewer = e.target.value; renderFindings(); });
+  $("source-filter").addEventListener("change", function (e) { state.source = e.target.value; renderFindings(); });
+  $("allow-partial").addEventListener("change", updateApprove);
+  $("approve").addEventListener("click", function () { decide("approve"); });
+  $("reject").addEventListener("click", function () { decide("reject"); });
+  $("copy-cmd").addEventListener("click", function () {
+    var text = $("decision-cmd").textContent, btn = $("copy-cmd");
+    function selectIt() {
+      var range = document.createRange();
+      range.selectNodeContents($("decision-cmd"));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      btn.textContent = "Selected. Press Ctrl+C or Cmd+C";
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () { btn.textContent = "Copied"; }, selectIt);
+    } catch (err) { selectIt(); }
+  });
+
+  /* ---------- results view (from docs/results/security-and-agent-study.json) ---------- */
+
+  function bars(id, rows, max, fmt) {
+    var box = $(id);
+    rows.forEach(function (r) {
+      var row = make("div", "barrow");
+      row.appendChild(make("span", "lbl", r.label));
+      var track = make("div", "track");
+      var fill = make("div", "fill" + (r.cls ? " " + r.cls : ""));
+      fill.style.width = Math.max(0, Math.min(100, r.value / max * 100)) + "%";
+      track.appendChild(fill);
+      row.appendChild(track);
+      row.appendChild(make("span", "val", fmt(r.value)));
+      box.appendChild(row);
+    });
+  }
+  bars("scan-found", [
+    { label: "Bandit", value: 10 }, { label: "Semgrep", value: 8, cls: "mutedfill" }, { label: "Both", value: 10 }
+  ], 10, function (v) { return v + " / 10"; });
+  bars("scan-f1", [
+    { label: "Bandit", value: 1.0 }, { label: "Semgrep", value: 0.889, cls: "mutedfill" }, { label: "Both", value: 1.0 }
+  ], 1, function (v) { return v.toFixed(2); });
+  bars("scan-time", [
+    { label: "Bandit", value: 3.33 }, { label: "Semgrep", value: 39.99, cls: "mutedfill" }, { label: "Both", value: 43.30, cls: "mutedfill" }
+  ], 45, function (v) { return v.toFixed(1) + " s"; });
+
+  (function () {
+    var t = $("agent-f1");
+    var head = make("tr");
+    ["Mode", "Repeat 1", "Repeat 2", "Repeat 3", "False alarms"].forEach(function (h, i) { head.appendChild(make("th", i ? "num" : null, h)); });
+    var thead = make("thead"); thead.appendChild(head); t.appendChild(thead);
+    var body = make("tbody");
+    [["One agent", [0.91, 0.91, 0.91], "2, 2, 2"], ["Four agents", [0.95, 0.95, 0.91], "1, 1, 2"]].forEach(function (r) {
+      var tr = make("tr");
+      tr.appendChild(make("td", null, r[0]));
+      r[1].forEach(function (v) { tr.appendChild(make("td", "num", v.toFixed(2))); });
+      tr.appendChild(make("td", "num", r[2]));
+      body.appendChild(tr);
+    });
+    t.appendChild(body);
+  })();
+  bars("agent-req", [
+    { label: "One agent", value: 20, cls: "alt" }, { label: "Four agents", value: 80, cls: "alt" }
+  ], 80, function (v) { return String(v); });
+  bars("agent-time", [
+    { label: "One agent", value: 47.3, cls: "alt" }, { label: "Four agents", value: 177.2, cls: "alt" }
+  ], 180, function (v) { return v.toFixed(1) + " s"; });
+  bars("agent-tokens", [
+    { label: "One agent", value: 18629, cls: "alt" }, { label: "Four agents", value: 44656, cls: "alt" }
+  ], 45000, function (v) { return v.toLocaleString(); });
+
+  /* ---------- tabs ---------- */
+
+  var VIEWS = ["review", "pipeline", "results"];
+  function show(name) {
+    if (VIEWS.indexOf(name) < 0) name = "review";
+    VIEWS.forEach(function (v) {
+      $("view-" + v).hidden = v !== name;
+      $("tab-" + v).setAttribute("aria-selected", v === name ? "true" : "false");
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
+    b.addEventListener("click", function () {
+      var v = b.getAttribute("data-view");
+      if (location.hash !== "#" + v) location.hash = v; else show(v);
+    });
+  });
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  show(location.hash.slice(1));
+})();
+</script>
+
+</body>
+</html>

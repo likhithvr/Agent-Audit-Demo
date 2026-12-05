@@ -205,6 +205,13 @@ td.num, th.num { text-align: right; }
 .metric { display: grid; gap: 8px; }
 .metric h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .takeaway { font-size: 14px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); }
+.panel.wide { grid-column: 1 / -1; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.stat { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.stat .big { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.stat .big.ai { color: var(--ai); }
+.stat .sub { color: var(--muted); font-size: 13px; }
+@media (max-width: 480px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 .foot { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 900px) {
@@ -372,29 +379,22 @@ td.num, th.num { text-align: right; }
     <!-- RESULTS -->
     <section class="view" id="view-results" aria-labelledby="tab-results" hidden>
       <div class="runinfo">
-        <span class="eyebrow">Measured on 20 synthetic files with 10 seeded security defects</span>
-        <h2>What the two studies found</h2>
+        <span class="eyebrow">Results</span>
+        <h2>What we found</h2>
       </div>
       <div class="results">
-        <div class="panel">
-          <h3>Bandit vs Semgrep vs both</h3>
-          <div class="metric">
-            <h4>Seeded defects found (out of 10)</h4>
-            <div class="bars" id="scan-found"></div>
+        <div class="panel wide">
+          <h3>What the AI adds to a review</h3>
+          <div class="stats">
+            <div class="stat"><span class="big">3</span><span class="sub">findings from the scanning tools</span></div>
+            <div class="stat"><span class="big ai">4</span><span class="sub">more findings from the AI step</span></div>
+            <div class="stat"><span class="big ai">1 of 1</span><span class="sub">high-severity issue found only by the AI</span></div>
           </div>
-          <div class="metric">
-            <h4>F1 score</h4>
-            <div class="bars" id="scan-f1"></div>
-          </div>
-          <div class="metric">
-            <h4>Median scan time, all 20 files</h4>
-            <div class="bars" id="scan-time"></div>
-          </div>
-          <p class="takeaway">Bandit alone found all 10 defects with no false alarms. Adding Semgrep did not find more on this set and made each scan about 13 times slower.</p>
-          <p class="foot">Median of 3 runs. Our Semgrep rules have no weak-cryptography or temp-file checks, which explains its 2 misses.</p>
+          <p class="takeaway">In the sample review of <code>bank.py</code>, none of the tools flagged that <code>withdraw()</code> never checks whether the amount is larger than the balance, so an account can go negative. The Maintainability agent's AI step caught it, quoted the exact line and rated it high. The AI also adds a plain-language note to tool findings so the reviewer knows why they matter.</p>
+          <p class="foot">From a real AgentAudit run with Gemini 3.5 Flash-Lite on synthetic code (November 30, 2026). The full report is in the Review report tab.</p>
         </div>
         <div class="panel">
-          <h3>One AI agent vs four AI agents</h3>
+          <h3>One AI agent vs four specialized agents</h3>
           <div class="metric">
             <h4>F1 score in each of 3 repeats</h4>
             <div class="tablewrap"><table id="agent-f1"></table></div>
@@ -411,8 +411,25 @@ td.num, th.num { text-align: right; }
             <h4>Median input tokens per run</h4>
             <div class="bars" id="agent-tokens"></div>
           </div>
-          <p class="takeaway">Four agents had slightly fewer false alarms in 2 of 3 repeats, but used 4 times the requests and about 3.7 times the time. The scanning tools alone found all 10 defects with no false alarms.</p>
-          <p class="foot">Gemini 3.5 Flash-Lite, temperature 0, 120 trials. Measured on an earlier version of AgentAudit.</p>
+          <p class="takeaway">Four specialized agents gave fewer false alarms than one general agent in 2 of 3 repeats (F1 0.95 vs 0.91), and both found all 10 seeded defects. The trade-off is cost: 4 times the requests and about 3.7 times the AI time.</p>
+          <p class="foot">Gemini 3.5 Flash-Lite, temperature 0, 120 trials, measured on an earlier version of AgentAudit. Only the 10 seeded security defects were scored. These are the kind of defects rule-based scanners are built to catch, so AI findings outside them were not counted.</p>
+        </div>
+        <div class="panel">
+          <h3>Bandit vs Semgrep vs both</h3>
+          <div class="metric">
+            <h4>Seeded defects found (out of 10)</h4>
+            <div class="bars" id="scan-found"></div>
+          </div>
+          <div class="metric">
+            <h4>F1 score</h4>
+            <div class="bars" id="scan-f1"></div>
+          </div>
+          <div class="metric">
+            <h4>Median scan time, all 20 files</h4>
+            <div class="bars" id="scan-time"></div>
+          </div>
+          <p class="takeaway">Bandit alone found all 10 defects with no false alarms. Adding Semgrep did not find more on this set and made each scan about 13 times slower.</p>
+          <p class="foot">Median of 3 runs. Our Semgrep rules have no weak-cryptography or temp-file checks, which explains its 2 misses.</p>
         </div>
       </div>
     </section>
